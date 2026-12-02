@@ -52,6 +52,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <esp_task_wdt.h>
+#include <esp_core_dump.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -183,6 +184,41 @@ static String resetReason()
 #endif
 }
 
+// a panic or watchdog reset leaves a core dump in flash, its backtrace names the crashing code.
+// resolve the addresses with: xtensa-esp32-elf-addr2line -pfiaC -e smartswitch.esp32.ino.elf <addresses>
+static void logCrashSummary()
+{
+#ifdef ESP32
+  esp_reset_reason_t reason = esp_reset_reason();
+  if (reason != ESP_RST_PANIC && reason != ESP_RST_INT_WDT && reason != ESP_RST_TASK_WDT && reason != ESP_RST_WDT)
+  {
+    return;
+  }
+
+  esp_core_dump_summary_t summary;
+  if (esp_core_dump_get_summary(&summary) != ESP_OK)
+  {
+    putEvent(F("crash: no core dump available"));
+    return;
+  }
+
+  char event[SZ_LOG_ENTRY];
+  int used = snprintf_P(event, sizeof(event), PSTR("crash: %.16s pc 0x%08lx bt"), summary.exc_task, (unsigned long)summary.exc_pc);
+  uint32_t depth = MIN(summary.exc_bt_info.depth, (uint32_t)(sizeof(summary.exc_bt_info.bt) / sizeof(summary.exc_bt_info.bt[0])));
+  for (uint32_t i = 0; i < depth && used < (int)sizeof(event); i++)
+  {
+    used += snprintf_P(event + used, sizeof(event) - used, PSTR(" 0x%08lx"), (unsigned long)summary.exc_bt_info.bt[i]);
+  }
+  if (summary.exc_bt_info.corrupted && used < (int)sizeof(event))
+  {
+    snprintf_P(event + used, sizeof(event) - used, PSTR(" (corrupted)"));
+  }
+  putEvent(event);
+
+  esp_core_dump_image_erase(); // reported, a later boot must not report it again
+#endif
+}
+
 static void configureSystemTime()
 {
   configTime(0, 0, NTP_SERVER_PRIMARY, NTP_SERVER_SECONDARY);
@@ -271,6 +307,7 @@ void setup()
 
   loadEventLogIndex();
   putEvent(String(F("boot: ")) + resetReason() + lastWatchdogPhase());
+  logCrashSummary();
   feedWatchdog(PHASE_IDLE); // consumed, the next reset starts from a clean marker
 
   if (config.update_startup)
@@ -1175,6 +1212,7 @@ bool fetchBatteryApi(String uri, JsonDocument &json, const JsonField *expectedFi
     snprintf_P(url, sizeof(url), PSTR("http://%.31s/%s/%s"), config.sonnenHostname, SONNEN_API_URI, uri.c_str());
     feedWatchdog(PHASE_BATTERY);
     r = restClient.get(String(url), json, filter, expectedFields, expectedFieldCount, "auth-token", config.sonnenApiToken);
+    feedWatchdog(PHASE_CYCLE); // "battery api" only names a reset inside the request itself
     if (!r)
     {
       DEBUGF("ERROR: fetchBatteryApi(%s)\n", uri.c_str());

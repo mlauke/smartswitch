@@ -58,6 +58,8 @@ jobs:
           mv .pio/build/esp8266/firmware.bin .pio/build/smartswitch.esp8266.ino.bin
           mv .pio/build/esp32/firmware.bin .pio/build/smartswitch.esp32.ino.bin
           mv .pio/build/esp32_eth/firmware.bin .pio/build/smartswitch.esp32_eth.ino.bin
+          mv .pio/build/esp32/firmware.elf .pio/build/smartswitch.esp32.ino.elf # resolves crash backtraces
+          mv .pio/build/esp32_eth/firmware.elf .pio/build/smartswitch.esp32_eth.ino.elf
           gzip -9 -k .pio/build/smartswitch.esp8266.ino.bin
           gzip -9 -k .pio/build/smartswitch.esp32.ino.bin
 
@@ -69,6 +71,8 @@ jobs:
             ${{ env.WORKDIR }}/.pio/build/smartswitch.esp8266.ino.bin.gz
             ${{ env.WORKDIR }}/.pio/build/smartswitch.esp32.ino.bin
             ${{ env.WORKDIR }}/.pio/build/smartswitch.esp32_eth.ino.bin
+            ${{ env.WORKDIR }}/.pio/build/smartswitch.esp32.ino.elf
+            ${{ env.WORKDIR }}/.pio/build/smartswitch.esp32_eth.ino.elf
           retention-days: 1 # delete after build
 
   release:
@@ -99,3 +103,5 @@ jobs:
             smartswitch.esp8266.ino.bin.gz
             smartswitch.esp32.ino.bin
             smartswitch.esp32_eth.ino.bin
+            smartswitch.esp32.ino.elf
+            smartswitch.esp32_eth.ino.elf
