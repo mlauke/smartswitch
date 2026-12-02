@@ -137,91 +137,93 @@ bool GithubOTA::doUpdate(String userAgent, void (*fnOTABegin)(void), void (*fnOT
   Update.clearError();
   Update.onProgress(onOTAProgress);
 
-  HTTPClient http;
-#if defined(ESP32)
-  http.setConnectTimeout(25000);
-#endif
-  http.setReuse(false);
-  http.setUserAgent(userAgent);
-  http.setTimeout(10000);
-  http.setFollowRedirects(followRedirects_t::HTTPC_DISABLE_FOLLOW_REDIRECTS);
-
   WiFiClient *updateClient = newWiFiClient(download_url);
-  http.begin(*updateClient, download_url);
-  int httpCode = http.GET();
-  if (httpCode == HTTP_CODE_TEMPORARY_REDIRECT || httpCode == HTTP_CODE_PERMANENT_REDIRECT || httpCode == HTTP_CODE_FOUND)
-  {
-    String newUrl = http.getLocation();
-    http.end();
-    releaseWiFiClient(updateClient);
+  { // http keeps a pointer to updateClient and stops it in its destructor - it must be gone before updateClient is deleted
+    HTTPClient http;
+#if defined(ESP32)
+    http.setConnectTimeout(25000);
+#endif
+    http.setReuse(false);
+    http.setUserAgent(userAgent);
+    http.setTimeout(10000);
+    http.setFollowRedirects(followRedirects_t::HTTPC_DISABLE_FOLLOW_REDIRECTS);
+
+    http.begin(*updateClient, download_url);
+    int httpCode = http.GET();
+    if (httpCode == HTTP_CODE_TEMPORARY_REDIRECT || httpCode == HTTP_CODE_PERMANENT_REDIRECT || httpCode == HTTP_CODE_FOUND)
+    {
+      String newUrl = http.getLocation();
+      http.end();
+      releaseWiFiClient(updateClient);
 
 #if defined(ESP8266) // workaround, fetch firmware via ssl seems too heavy for esp8266
-    newUrl.replace(F("https://"), F("http://"));
+      newUrl.replace(F("https://"), F("http://"));
 #endif
-    DEBUGF("redirect asset url %d %s\n", httpCode, newUrl.c_str());
-    updateClient = newWiFiClient(newUrl);
-    http.begin(*updateClient, newUrl);
-    httpCode = http.GET();
+      DEBUGF("redirect asset url %d %s\n", httpCode, newUrl.c_str());
+      updateClient = newWiFiClient(newUrl);
+      http.begin(*updateClient, newUrl);
+      httpCode = http.GET();
 
-    DEBUGF("get asset url %d\n", httpCode);
-  }
-  if (httpCode == HTTP_CODE_OK)
-  {
-    int contentLength = http.getSize();
-
-    bool canBegin = Update.begin(contentLength, U_FLASH, LED_BUILTIN);
-    if (canBegin)
+      DEBUGF("get asset url %d\n", httpCode);
+    }
+    if (httpCode == HTTP_CODE_OK)
     {
-      WiFiClient *stream = http.getStreamPtr();
-      if (stream == nullptr || !stream->available())
-      {
-        DEBUGF("ERROR: Stream not available %u %p\n", contentLength, stream);
-      }
-      else
-      {
-        DEBUGLN("Begin OTA...");
-        size_t written = Update.writeStream(*stream);
+      int contentLength = http.getSize();
 
-        if (written == (size_t)contentLength)
+      bool canBegin = Update.begin(contentLength, U_FLASH, LED_BUILTIN);
+      if (canBegin)
+      {
+        WiFiClient *stream = http.getStreamPtr();
+        if (stream == nullptr || !stream->available())
         {
-          DEBUGF("Written : %d successfully\n", written);
+          DEBUGF("ERROR: Stream not available %u %p\n", contentLength, stream);
         }
         else
         {
-#if defined(ESP32)
-          Update.abort();
-#endif
-          DEBUGF("Written only : %u/%u !\n", written, contentLength);
-        }
-        if (Update.end())
-        {
-          DEBUGLN("OTA done!");
-          if (Update.isFinished())
+          DEBUGLN("Begin OTA...");
+          size_t written = Update.writeStream(*stream);
+
+          if (written == (size_t)contentLength)
           {
-            DEBUGLN("Update successfully completed.");
-            success = true;
+            DEBUGF("Written : %d successfully\n", written);
           }
           else
           {
-            updateStatus = F("Update not finished? Something went wrong!");
+#if defined(ESP32)
+            Update.abort();
+#endif
+            DEBUGF("Written only : %u/%u !\n", written, contentLength);
+          }
+          if (Update.end())
+          {
+            DEBUGLN("OTA done!");
+            if (Update.isFinished())
+            {
+              DEBUGLN("Update successfully completed.");
+              success = true;
+            }
+            else
+            {
+              updateStatus = F("Update not finished? Something went wrong!");
+            }
+          }
+          else
+          {
+            updateStatus = String(F("Error Occurred. Error #: ")) + Update.getError();
           }
         }
-        else
-        {
-          updateStatus = String(F("Error Occurred. Error #: ")) + Update.getError();
-        }
+      }
+      else
+      {
+        updateStatus = F("Not enough space to begin OTA");
       }
     }
     else
     {
-      updateStatus = F("Not enough space to begin OTA");
+      updateStatus = String(F("Failed to download firmware. HTTP code: ")) + http.errorToString(httpCode);
     }
+    http.end();
   }
-  else
-  {
-    updateStatus = String(F("Failed to download firmware. HTTP code: ")) + http.errorToString(httpCode);
-  }
-  http.end();
   releaseWiFiClient(updateClient);
 
   if (!success)

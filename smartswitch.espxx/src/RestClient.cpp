@@ -40,62 +40,64 @@ bool RestClient::get(String url, JsonDocument &doc, JsonDocument *filter,
                      String hName, String hValue)
 {
 
-  HTTPClient http;
-
   WiFiClient *wifiClient = newWiFiClient(url);
 
   DEBUGF("url: '%s' - hdr: '%s' : '%s'\n", url.c_str(), hName.c_str(), hValue.c_str());
 
   _lastError.clear();
 
-  bool res = http.begin(*wifiClient, url);
-  if (res)
-  {
-    http.setTimeout(REQUEST_TIMEOUT);
-    http.setReuse(false);
-    http.setFollowRedirects(followRedirects_t::HTTPC_STRICT_FOLLOW_REDIRECTS);
-    http.setUserAgent(String(F("SmartSwitch - ")));
-    if (hName.length() != 0 && hValue.length() != 0)
+  bool res;
+  { // http keeps a pointer to wifiClient and stops it in its destructor - it must be gone before wifiClient is deleted
+    HTTPClient http;
+    res = http.begin(*wifiClient, url);
+    if (res)
     {
-      http.addHeader(hName, hValue);
-    }
-    http.addHeader(F("accept"), F("application/json"));
-
-    _lastResponseCode = http.GET();
-    if ((res = _lastResponseCode == HTTP_CODE_OK))
-    {
-      DeserializationError error;
-      if (filter == NULL)
+      http.setTimeout(REQUEST_TIMEOUT);
+      http.setReuse(false);
+      http.setFollowRedirects(followRedirects_t::HTTPC_STRICT_FOLLOW_REDIRECTS);
+      http.setUserAgent(String(F("SmartSwitch - ")));
+      if (hName.length() != 0 && hValue.length() != 0)
       {
-        error = deserializeJson(doc, http.getString());
+        http.addHeader(hName, hValue);
+      }
+      http.addHeader(F("accept"), F("application/json"));
+
+      _lastResponseCode = http.GET();
+      if ((res = _lastResponseCode == HTTP_CODE_OK))
+      {
+        DeserializationError error;
+        if (filter == NULL)
+        {
+          error = deserializeJson(doc, http.getString());
+        }
+        else
+        {
+          error = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filter));
+        }
+        if (error)
+        {
+          _lastError.concat(String(F("json error: ")) + url + F(" - ") + error.f_str());
+          DEBUGP(_lastError + " " + http.getString());
+        }
+        res = error == DeserializationError::Ok;
+        if (res)
+        {
+          char validationError[JSON_FIELD_PATH_SIZE + 32];
+          if (!(res = validateJsonFields(doc.as<JsonVariantConst>(), expectedFields, expectedFieldCount, validationError, sizeof(validationError))))
+          {
+            _lastError.concat(String(validationError) + F(" - ") + url);
+            DEBUGF("%s\n", _lastError.c_str());
+          }
+        }
       }
       else
       {
-        error = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filter));
-      }
-      if (error)
-      {
-        _lastError.concat(String(F("json error: ")) + url + F(" - ") + error.f_str());
-        DEBUGP(_lastError + " " + http.getString());
-      }
-      res = error == DeserializationError::Ok;
-      if (res)
-      {
-        char validationError[JSON_FIELD_PATH_SIZE + 32];
-        if (!(res = validateJsonFields(doc.as<JsonVariantConst>(), expectedFields, expectedFieldCount, validationError, sizeof(validationError))))
-        {
-          _lastError.concat(String(validationError) + F(" - ") + url);
-          DEBUGF("%s\n", _lastError.c_str());
-        }
+        _lastError.concat(url + F(" code: ") + _lastResponseCode + " " + http.errorToString(_lastResponseCode));
+        DEBUGF("%s\n", _lastError.c_str());
       }
     }
-    else
-    {
-      _lastError.concat(url + F(" code: ") + _lastResponseCode + " " + http.errorToString(_lastResponseCode));
-      DEBUGF("%s\n", _lastError.c_str());
-    }
+    http.end();
   }
-  http.end();
 
   releaseWiFiClient(wifiClient);
 
