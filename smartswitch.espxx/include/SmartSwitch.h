@@ -85,6 +85,7 @@
 
 #define SONNEN_API_URI "api/v2"
 #define SONNEN_API_CONFIGURATIONS "configurations"
+#define SN_VERSION_SIZE 16                // sonnen software version string incl. terminator
 #define SONNEN_API_LATEST_DATA "latestdata"
 #define SONNEN_API_BATTERY "battery"
 #define SONNEN_API_STATUS "status"
@@ -240,6 +241,7 @@ typedef struct
   float boiler_T_max;
 
   int16_t inv_max_w;            // inverter power max - max charge/discharge power
+  char sn_version[SN_VERSION_SIZE]; // sonnen battery software version, e.g. "1.40.5"
   uint8_t usoc;                 // 0..100 user state of charge - battery capacity in %
   uint16_t system_Power_W;      // production + battery inverter max power (Watt) if battery usoc is >0
   uint16_t prod_W;              // current PV production (Watt)

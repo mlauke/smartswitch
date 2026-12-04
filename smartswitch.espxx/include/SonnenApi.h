@@ -29,6 +29,7 @@
 static const char KEY_SN_INVERTER_MAX_POWER_W[] PROGMEM = "IC_InverterMaxPower_w";
 static const char KEY_SN_MODULE_CAPACITY[] PROGMEM = "CM_MarketingModuleCapacity";
 static const char KEY_SN_BATTERY_MODULES[] PROGMEM = "IC_BatteryModules";
+static const char KEY_SN_SOFTWARE_VERSION[] PROGMEM = "DE_Software"; // optional, display only
 
 // api/v2/battery
 static const char KEY_SN_FULL_CHARGE_CAPACITY_WH[] PROGMEM = "fullchargecapacitywh";

@@ -658,6 +658,7 @@ void handleStatus()
   json[F("sn_cap_max")] = systemState.cap_bat_max_Wh;
   json[F("sn_cycles")] = systemState.bat_cycles;
   json[F("sn_cap_soh")] = systemState.cap_bat_soh;
+  json[F("sn_version")] = systemState.sn_version;
   char buf[16];
   json[F("sn_fchrg_ts")] = format_duration(systemState.fullChargeRequestIn, buf, sizeof(buf));
 
@@ -1247,6 +1248,7 @@ static bool updateSystemData()
     {
       systemState.inv_max_w = json[FPSTR(KEY_SN_INVERTER_MAX_POWER_W)].as<int>();
       systemState.cap_bat_new_Wh = json[FPSTR(KEY_SN_MODULE_CAPACITY)].as<int>() * json[FPSTR(KEY_SN_BATTERY_MODULES)].as<int>() * 90 / 100;
+      strlcpy(systemState.sn_version, json[FPSTR(KEY_SN_SOFTWARE_VERSION)] | "", sizeof(systemState.sn_version));
       DEBUGF("IC_InverterMaxPower_w %d, max battery capacity %d\n", systemState.inv_max_w, systemState.cap_bat_new_Wh);
     }
   }
