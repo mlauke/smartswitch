@@ -8,9 +8,9 @@ async function fetchAPI(uri, cb) {
   var response;
   var data;
   try {
-    response = await fetch(uri);
+    response = await fetch(uri, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response}`);
+      throw new Error(`HTTP error! Status: ${response.status}`);
     }
     data = await response.json();
     Object.keys(data).forEach(key => {
@@ -55,12 +55,16 @@ function fetchData() {
 }
 
 async function fetchStatus() {
+  if (document.hidden) {
+    setTimeout(fetchStatus, 3000);
+    return;
+  }
   await fetchAPI("/api/status", function (response, json) {
     if (response !== undefined && response.ok && json !== undefined) {
       updateBattery(json["usoc"], json["rsoc"], json["sn_reserve"]);
       const events = json["events"];
       if (events !== undefined && events.length) {
-        eventLog.addEvents(events);
+        logEvents = events;
       }
       const errors = json["errors"];
       if (errors !== undefined) {
@@ -75,7 +79,6 @@ async function fetchStatus() {
   });
 }
 
-// usoc: usable charge (0% = reserve reached), rsoc: technical charge incl. reserve, reserve: discharge reserve in %
 function updateBattery(level, technicalLevel, reserve) {
   const chargeBar = document.getElementById("charge");
   const reserveMark = document.getElementById("reserve");
@@ -83,31 +86,23 @@ function updateBattery(level, technicalLevel, reserve) {
   reserveMark.style.display = reserve > 0 ? "flex" : "none";
   reserveMark.style.height = reserve + "%";
   reserveMark.title = "deep discharge protection: " + reserve + " %";
-  // level text sits on top of the reserve mark
   document.getElementById("charge-lvl").style.bottom = (reserve > 0 ? reserve : 0) + "%";
 
-  if (level !== "") {
-    var lvl = "low";
-    chargeBar.style.height = (technicalLevel ?? level) + "%";
-    if (level > 60) {
-      lvl = "high";
-    } else if (level > 10) {
-      lvl = "medium";
-    }
-    chargeBar.setAttribute("data-lvl", lvl);
-    document.getElementById("charge-lvl").textContent = level + "%";
+  if (level === undefined) {
+    return;
   }
+  let lvl = "low";
+  if (level > 60) {
+    lvl = "high";
+  } else if (level > 10) {
+    lvl = "medium";
+  }
+  chargeBar.style.height = (technicalLevel ?? level) + "%";
+  chargeBar.setAttribute("data-lvl", lvl);
+  document.getElementById("charge-lvl").textContent = level + "%";
 }
 
-class EventLog {
-  events = [];
-
-  addEvents(eLs) {
-    this.events = eLs;
-  }
-}
-
-const eventLog = new EventLog(10);
+let logEvents = [];
 
 function toLogEntry(e) {
   return new Date(e.ts * 1000).toLocaleString() + " - " + e.msg;
@@ -122,16 +117,11 @@ function renderLog(el, ls, nm) {
   });
 }
 
-function batteryInfo() {
-  const overlay = document.getElementById("batInfoOverlay");
-  overlay.classList.add("active");
-}
-
 function showLog() {
   const overlay = document.getElementById("logOverlay");
   const logElem = document.getElementById("eventLog");
   if (logElem !== null) {
-    renderLog(logElem, eventLog.events, "div");
+    renderLog(logElem, logEvents, "div");
     overlay.classList.add("active");
   }
 }
