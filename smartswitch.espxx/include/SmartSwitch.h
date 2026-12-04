@@ -243,6 +243,8 @@ typedef struct
   int16_t inv_max_w;            // inverter power max - max charge/discharge power
   char sn_version[SN_VERSION_SIZE]; // sonnen battery software version, e.g. "1.40.5"
   uint8_t usoc;                 // 0..100 user state of charge - battery capacity in %
+  uint8_t rsoc;                 // 0..100 relative (technical) state of charge incl. discharge reserve
+  uint8_t bat_reserve_pct;      // discharge reserve in % of the technical capacity
   uint16_t system_Power_W;      // production + battery inverter max power (Watt) if battery usoc is >0
   uint16_t prod_W;              // current PV production (Watt)
   uint16_t cons_W;              // current consumption (Watt)

@@ -276,6 +276,20 @@ textarea {
   transition: height 0.5s ease-in-out, background-color 0.5s;
 }
 
+.reserve {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  border-top: 1px dotted #333;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #666;
+  font-size: 0.6rem;
+}
+
 .btinfo {
   color: #a0a0a0;
   font-size: 0.8rem;

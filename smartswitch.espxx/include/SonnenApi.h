@@ -34,6 +34,9 @@ static const char KEY_SN_SOFTWARE_VERSION[] PROGMEM = "DE_Software"; // optional
 // api/v2/battery
 static const char KEY_SN_FULL_CHARGE_CAPACITY_WH[] PROGMEM = "fullchargecapacitywh";
 static const char KEY_SN_CYCLE_COUNT[] PROGMEM = "cyclecount";
+static const char KEY_SN_FULL_CHARGE_CAPACITY_AH[] PROGMEM = "fullchargecapacity";          // optional, incl. reserve
+static const char KEY_SN_REMAINING_CAPACITY_AH[] PROGMEM = "remainingcapacity";             // optional, incl. reserve
+static const char KEY_SN_USABLE_REMAINING_CAPACITY_AH[] PROGMEM = "usableremainingcapacity"; // optional, without reserve
 
 // api/v2/latestdata
 static const char KEY_SN_UTC_OFFSET[] PROGMEM = "UTC_Offset";
@@ -45,6 +48,7 @@ static const char KEY_SN_SECONDS_SINCE_FULL_CHARGE[] PROGMEM = "secondssincefull
 
 // api/v2/status
 static const char KEY_SN_USOC[] PROGMEM = "USOC";
+static const char KEY_SN_RSOC[] PROGMEM = "RSOC"; // optional, technical state of charge incl. reserve
 static const char KEY_SN_GRID_FEED_IN_W[] PROGMEM = "GridFeedIn_W";
 static const char KEY_SN_PRODUCTION_W[] PROGMEM = "Production_W";
 static const char KEY_SN_CONSUMPTION_W[] PROGMEM = "Consumption_W";

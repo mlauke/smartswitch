@@ -57,7 +57,7 @@ function fetchData() {
 async function fetchStatus() {
   await fetchAPI("/api/status", function (response, json) {
     if (response !== undefined && response.ok && json !== undefined) {
-      updateBattery(json["usoc"]);
+      updateBattery(json["usoc"], json["rsoc"], json["sn_reserve"]);
       const events = json["events"];
       if (events !== undefined && events.length) {
         eventLog.addEvents(events);
@@ -75,12 +75,20 @@ async function fetchStatus() {
   });
 }
 
-function updateBattery(level) {
+// usoc: usable charge (0% = reserve reached), rsoc: technical charge incl. reserve, reserve: discharge reserve in %
+function updateBattery(level, technicalLevel, reserve) {
   const chargeBar = document.getElementById("charge");
+  const reserveMark = document.getElementById("reserve");
+
+  reserveMark.style.display = reserve > 0 ? "flex" : "none";
+  reserveMark.style.height = reserve + "%";
+  reserveMark.title = "deep discharge protection: " + reserve + " %";
+  // level text sits on top of the reserve mark
+  document.getElementById("charge-lvl").style.bottom = (reserve > 0 ? reserve : 0) + "%";
 
   if (level !== "") {
     var lvl = "low";
-    chargeBar.style.height = level + "%";
+    chargeBar.style.height = (technicalLevel ?? level) + "%";
     if (level > 60) {
       lvl = "high";
     } else if (level > 10) {

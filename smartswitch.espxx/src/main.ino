@@ -652,6 +652,8 @@ void handleStatus()
   json[F("prod")] = systemState.prod_W;
   json[F("grid")] = systemState.gridFeedIn_W;
   json[F("usoc")] = systemState.usoc;
+  json[F("rsoc")] = systemState.rsoc;
+  json[F("sn_reserve")] = systemState.bat_reserve_pct;
   json[F("chrg")] = systemState.charge;
   json[F("pac_total_w")] = systemState.pac_total_W * -1; // invert - positive means discharge, we invert for display
   json[F("switch")] = systemState.switchEnabled;
@@ -1227,6 +1229,21 @@ bool fetchBatteryApi(String uri, JsonDocument &json, const JsonField *expectedFi
   return r;
 }
 
+/**
+ * discharge reserve held back by the battery management, in % of the technical capacity
+ * @return 0 if the battery api does not provide the capacity values
+ */
+static uint8_t batteryReservePercent(const JsonDocument &json)
+{
+  float full = json[FPSTR(KEY_SN_FULL_CHARGE_CAPACITY_AH)] | 0.0f;
+  float reserve = (json[FPSTR(KEY_SN_REMAINING_CAPACITY_AH)] | 0.0f) - (json[FPSTR(KEY_SN_USABLE_REMAINING_CAPACITY_AH)] | 0.0f);
+  if (full <= 0 || reserve <= 0 || reserve >= full)
+  {
+    return 0;
+  }
+  return (uint8_t)lroundf(reserve * 100 / full);
+}
+
 static bool updateSystemData()
 {
 
@@ -1258,6 +1275,7 @@ static bool updateSystemData()
     {
       systemState.cap_bat_max_Wh = json[FPSTR(KEY_SN_FULL_CHARGE_CAPACITY_WH)].as<uint16_t>();
       systemState.bat_cycles = json[FPSTR(KEY_SN_CYCLE_COUNT)].as<uint16_t>();
+      systemState.bat_reserve_pct = batteryReservePercent(json);
       systemState.cap_bat_soh = systemState.cap_bat_new_Wh == 0 ? 0 : systemState.cap_bat_max_Wh * 100 / systemState.cap_bat_new_Wh;
       DEBUGF("FullChargeCapacity %d, cycles: %d, capacity: %2d%%\n", systemState.cap_bat_max_Wh, systemState.bat_cycles, systemState.cap_bat_soh);
     }
@@ -1282,6 +1300,7 @@ static bool updateSystemData()
   if (ok && (ok &= fetchBatteryApi(SONNEN_API_STATUS, json, SONNEN_FIELDS_STATUS, JSON_FIELD_COUNT(SONNEN_FIELDS_STATUS))))
   {
     systemState.usoc = json[FPSTR(KEY_SN_USOC)].as<uint8_t>();
+    systemState.rsoc = json[FPSTR(KEY_SN_RSOC)] | systemState.usoc;
     systemState.cap_bat_Wh = systemState.cap_bat_max_Wh * systemState.usoc / 100;
     systemState.gridFeedIn_W = json[FPSTR(KEY_SN_GRID_FEED_IN_W)].as<int>();
     systemState.prod_W = json[FPSTR(KEY_SN_PRODUCTION_W)].as<uint16_t>();
