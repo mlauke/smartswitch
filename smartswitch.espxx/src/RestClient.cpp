@@ -65,14 +65,22 @@ bool RestClient::get(String url, JsonDocument &doc, JsonDocument *filter,
       _lastResponseCode = http.GET();
       if ((res = _lastResponseCode == HTTP_CODE_OK))
       {
+        // getString() loops without a deadline while the socket looks connected, a link lost mid-body
+        // hangs it until the watchdog fires. the stream read gives up after REQUEST_TIMEOUT instead,
+        // but only a body with content-length can be parsed raw - a chunked one still needs getString()
+        bool hasContentLength = http.getSize() > 0;
         DeserializationError error;
-        if (filter == NULL)
+        if (filter != NULL)
         {
-          error = deserializeJson(doc, http.getString());
+          error = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filter));
+        }
+        else if (hasContentLength)
+        {
+          error = deserializeJson(doc, http.getStream());
         }
         else
         {
-          error = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filter));
+          error = deserializeJson(doc, http.getString());
         }
         if (error)
         {

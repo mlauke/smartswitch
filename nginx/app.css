@@ -291,6 +291,14 @@ textarea {
   font-size: 0.8rem;
   position: absolute;
   top: 2%;
+  left: 4px;
+  right: 4px;
+}
+
+.btinfo div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 .charge-lvl {
