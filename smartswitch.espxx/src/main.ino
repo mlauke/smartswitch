@@ -99,14 +99,23 @@ static const char PHASE_LABEL_BATTERY[] PROGMEM = "battery api";
 static const char PHASE_LABEL_FORECAST[] PROGMEM = "pv forecast";
 static const char PHASE_LABEL_BOILER[] PROGMEM = "boiler transfer";
 static const char PHASE_LABEL_UPDATE[] PROGMEM = "update check";
+static const char PHASE_LABEL_LOCATION[] PROGMEM = "location api";
 
 static const char *const WatchdogPhaseLabel[PHASE_COUNT] PROGMEM = {
     NULL, PHASE_LABEL_SERVER, PHASE_LABEL_CYCLE, PHASE_LABEL_NETWORK,
-    PHASE_LABEL_BATTERY, PHASE_LABEL_FORECAST, PHASE_LABEL_BOILER, PHASE_LABEL_UPDATE};
+    PHASE_LABEL_BATTERY, PHASE_LABEL_FORECAST, PHASE_LABEL_BOILER, PHASE_LABEL_UPDATE, PHASE_LABEL_LOCATION};
+
+static const char STEP_LABEL_REQUEST[] PROGMEM = "request";
+static const char STEP_LABEL_BODY[] PROGMEM = "body";
+static const char STEP_LABEL_CLOSE[] PROGMEM = "close";
+
+static const char *const WatchdogStepLabel[STEP_COUNT] PROGMEM = {
+    NULL, STEP_LABEL_REQUEST, STEP_LABEL_BODY, STEP_LABEL_CLOSE};
 
 // survives watchdog, panic and external reset - only a power loss clears it, hence the magic
 static RESET_PERSIST_ATTR uint32_t watchdogPhaseMagic;
 static RESET_PERSIST_ATTR uint8_t watchdogPhase;
+static RESET_PERSIST_ATTR uint8_t watchdogStep;
 
 // every remote call may block until its timeout, so the watchdog is fed before each of them.
 // the phase is kept in memory that survives a reset, so a reboot can name what was blocking
@@ -114,12 +123,19 @@ static void feedWatchdog(WatchdogPhase phase)
 {
   watchdogPhaseMagic = WATCHDOG_PHASE_MAGIC;
   watchdogPhase = phase;
+  watchdogStep = STEP_NONE;
 
 #ifdef ESP32
   esp_task_wdt_reset();
 #elif ESP8266
   ESP.wdtFeed();
 #endif
+}
+
+// narrows the phase down to the step of a rest request, without feeding - the request keeps one budget
+void markWatchdogStep(WatchdogStep step)
+{
+  watchdogStep = step;
 }
 
 // names the phase the reset hit, empty if the marker did not survive or the restart was planned
@@ -129,7 +145,12 @@ static String lastWatchdogPhase()
   {
     return String();
   }
-  return String(F(" (")) + FPSTR((const char *)pgm_read_ptr(&WatchdogPhaseLabel[watchdogPhase])) + F(")");
+  String label = String(F(" (")) + FPSTR((const char *)pgm_read_ptr(&WatchdogPhaseLabel[watchdogPhase]));
+  if (watchdogStep != STEP_NONE && watchdogStep < STEP_COUNT)
+  {
+    label += String(F(": ")) + FPSTR((const char *)pgm_read_ptr(&WatchdogStepLabel[watchdogStep]));
+  }
+  return label + F(")");
 }
 
 void start()
@@ -475,6 +496,7 @@ void updateLocation()
     RestClient restClient;
     JsonDocument json;
 
+    feedWatchdog(PHASE_LOCATION);
     if ((saveConfigFile = restClient.get(URL_LOCATION, json, NULL)))
     {
       config.lon = json[F("lon")].as<double>();

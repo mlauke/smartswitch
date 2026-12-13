@@ -14,6 +14,7 @@
 #endif
 
 #define REQUEST_TIMEOUT 8000
+#define HEADER_TRANSFER_ENCODING "Transfer-Encoding"
 
 struct JsonField; // caller supplied set of expected response fields, see JsonFields.h
 

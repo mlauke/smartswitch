@@ -21,6 +21,7 @@
 // SOFTWARE.
 #include "RestClient.h"
 #include "JsonFields.h"
+#include "SmartSwitch.h"
 #include "debug.h"
 
 RestClient::RestClient() {}
@@ -61,26 +62,30 @@ bool RestClient::get(String url, JsonDocument &doc, JsonDocument *filter,
         http.addHeader(hName, hValue);
       }
       http.addHeader(F("accept"), F("application/json"));
+      const char *responseHeaders[] = {HEADER_TRANSFER_ENCODING};
+      http.collectHeaders(responseHeaders, 1);
 
+      markWatchdogStep(STEP_REQUEST);
       _lastResponseCode = http.GET();
       if ((res = _lastResponseCode == HTTP_CODE_OK))
       {
         // getString() loops without a deadline while the socket looks connected, a link lost mid-body
         // hangs it until the watchdog fires. the stream read gives up after REQUEST_TIMEOUT instead,
-        // but only a body with content-length can be parsed raw - a chunked one still needs getString()
-        bool hasContentLength = http.getSize() > 0;
+        // with or without content-length - only a chunked body cannot be parsed raw and needs getString()
+        markWatchdogStep(STEP_BODY);
+        bool chunked = http.header(HEADER_TRANSFER_ENCODING).equalsIgnoreCase(F("chunked"));
         DeserializationError error;
-        if (filter != NULL)
+        if (chunked)
+        {
+          error = deserializeJson(doc, http.getString());
+        }
+        else if (filter != NULL)
         {
           error = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filter));
         }
-        else if (hasContentLength)
-        {
-          error = deserializeJson(doc, http.getStream());
-        }
         else
         {
-          error = deserializeJson(doc, http.getString());
+          error = deserializeJson(doc, http.getStream());
         }
         if (error)
         {
@@ -104,6 +109,7 @@ bool RestClient::get(String url, JsonDocument &doc, JsonDocument *filter,
         DEBUGF("%s\n", _lastError.c_str());
       }
     }
+    markWatchdogStep(STEP_CLOSE);
     http.end();
   }
 

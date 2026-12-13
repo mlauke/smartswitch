@@ -184,8 +184,21 @@ enum WatchdogPhase
   PHASE_FORECAST,
   PHASE_BOILER,
   PHASE_UPDATE,
+  PHASE_LOCATION,
   PHASE_COUNT // sentinel: number of phases / label table size
 };
+
+// step of a rest request inside the current phase, kept across a reset like the phase itself
+enum WatchdogStep : uint8_t
+{
+  STEP_NONE,
+  STEP_REQUEST, // connect, send, response header
+  STEP_BODY,
+  STEP_CLOSE,
+  STEP_COUNT // sentinel: number of steps / label table size
+};
+
+void markWatchdogStep(WatchdogStep step);
 
 #define WATCHDOG_PHASE_MAGIC 0x5750484Aul // marks the phase as written by this firmware
 
