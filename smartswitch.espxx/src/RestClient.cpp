@@ -34,6 +34,32 @@ static JsonDocument &acceptAllFilter()
   return acceptAll;
 }
 
+// reads a body of known length byte by byte, giving up after REQUEST_TIMEOUT without data. getString() would
+// wait forever while the socket looks connected, and the secure client's readBytes() ends at the first gap
+static String readBody(HTTPClient &http)
+{
+  String body;
+  int remaining = http.getSize();
+  body.reserve(remaining);
+  Stream *stream = http.getStreamPtr();
+  unsigned long lastDataMs = millis();
+  while (remaining > 0 && stream != NULL && millis() - lastDataMs < REQUEST_TIMEOUT)
+  {
+    int c = stream->read();
+    if (c >= 0)
+    {
+      body += (char)c;
+      remaining--;
+      lastDataMs = millis();
+    }
+    else
+    {
+      delay(1);
+    }
+  }
+  return body;
+}
+
 String RestClient::lastError()
 {
   return _lastError;
@@ -78,17 +104,21 @@ bool RestClient::get(String url, JsonDocument &doc, JsonDocument *filter,
       if ((res = _lastResponseCode == HTTP_CODE_OK))
       {
         // getString() loops without a deadline while the socket looks connected, a link lost mid-body
-        // hangs it until the watchdog fires. the stream read gives up after REQUEST_TIMEOUT instead.
-        // getString() is still needed for a chunked body, which cannot be parsed raw, and for tls:
-        // NetworkClient::readBytes() stops at the first read() < 0, which the secure client returns
-        // whenever no decrypted data is ready yet - the stream would end at the first gap
+        // hangs it until the watchdog fires. plain http parses the stream, which gives up after REQUEST_TIMEOUT.
+        // tls goes through readBody(): NetworkClient::readBytes() stops at the first read() < 0, which the
+        // secure client returns whenever no decrypted data is ready yet. only a chunked body, which cannot be
+        // parsed raw and has no known length, still needs getString() - none of the apis used sends one
         markWatchdogStep(STEP_BODY);
         bool chunked = http.header(HEADER_TRANSFER_ENCODING).equalsIgnoreCase(F("chunked"));
         DeserializationOption::Filter bodyFilter(filter == NULL ? acceptAllFilter() : *filter);
         DeserializationError error;
-        if (chunked || isSecureUrl(url))
+        if (chunked)
         {
           error = deserializeJson(doc, http.getString(), bodyFilter);
+        }
+        else if (isSecureUrl(url))
+        {
+          error = deserializeJson(doc, readBody(http), bodyFilter);
         }
         else
         {
