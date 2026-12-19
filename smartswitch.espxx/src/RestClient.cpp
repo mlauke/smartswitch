@@ -26,6 +26,14 @@
 
 RestClient::RestClient() {}
 
+// a filter of true keeps the whole document - built once on first use, only needed without a caller filter
+static JsonDocument &acceptAllFilter()
+{
+  static JsonDocument acceptAll;
+  acceptAll.set(true);
+  return acceptAll;
+}
+
 String RestClient::lastError()
 {
   return _lastError;
@@ -70,27 +78,27 @@ bool RestClient::get(String url, JsonDocument &doc, JsonDocument *filter,
       if ((res = _lastResponseCode == HTTP_CODE_OK))
       {
         // getString() loops without a deadline while the socket looks connected, a link lost mid-body
-        // hangs it until the watchdog fires. the stream read gives up after REQUEST_TIMEOUT instead,
-        // with or without content-length - only a chunked body cannot be parsed raw and needs getString()
+        // hangs it until the watchdog fires. the stream read gives up after REQUEST_TIMEOUT instead.
+        // getString() is still needed for a chunked body, which cannot be parsed raw, and for tls:
+        // NetworkClient::readBytes() stops at the first read() < 0, which the secure client returns
+        // whenever no decrypted data is ready yet - the stream would end at the first gap
         markWatchdogStep(STEP_BODY);
         bool chunked = http.header(HEADER_TRANSFER_ENCODING).equalsIgnoreCase(F("chunked"));
+        DeserializationOption::Filter bodyFilter(filter == NULL ? acceptAllFilter() : *filter);
         DeserializationError error;
-        if (chunked)
+        if (chunked || isSecureUrl(url))
         {
-          error = deserializeJson(doc, http.getString());
-        }
-        else if (filter != NULL)
-        {
-          error = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(*filter));
+          error = deserializeJson(doc, http.getString(), bodyFilter);
         }
         else
         {
-          error = deserializeJson(doc, http.getStream());
+          error = deserializeJson(doc, http.getStream(), bodyFilter);
         }
         if (error)
         {
+          // no getString() for the rest of the body here - on a stalled link it would hang just the same
           _lastError.concat(String(F("json error: ")) + url + F(" - ") + error.f_str());
-          DEBUGP(_lastError + " " + http.getString());
+          DEBUGF("%s\n", _lastError.c_str());
         }
         res = error == DeserializationError::Ok;
         if (res)

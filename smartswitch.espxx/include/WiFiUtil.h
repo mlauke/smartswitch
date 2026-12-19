@@ -104,12 +104,17 @@ inline const __FlashStringHelper *caTrustStoreState()
 
 #endif
 
+inline bool isSecureUrl(const String &url)
+{
+  return url.startsWith(F("https"));
+}
+
 inline WiFiClient *newWiFiClient(String url)
 {
 
   WiFiClient *wifiClient;
 
-  if (url.startsWith("https"))
+  if (isSecureUrl(url))
   {
     wifiClient = new WiFiClientSecure();
 #if defined(ESP32)
