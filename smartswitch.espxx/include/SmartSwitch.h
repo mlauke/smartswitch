@@ -265,10 +265,11 @@ typedef struct
   uint16_t cons_W_norm;         // normalized consumption without load (Watt)
   uint16_t cons_avg_W;          // consumption average (W) - long term mean over hours, used to build statistics
   uint16_t bat_cycles;          // Number of charge/discharge cycles
-  uint16_t cap_bat_new_Wh;      // max usable battery capacity for new battery
-  uint8_t cap_bat_soh;          // percentage of usable battery capacity (SoH)
-  uint16_t cap_bat_Wh;          // current capacity
-  uint16_t cap_bat_max_Wh;      // max battery capacity (system)
+  uint16_t cap_bat_installed_Wh; // installed capacity, modules x CM_MarketingModuleCapacity
+  uint16_t cap_bat_full_Wh;     // full-charge capacity incl. discharge reserve (fullchargecapacitywh)
+  uint8_t cap_bat_soh;          // state of health - full-charge vs. installed capacity in %
+  uint16_t cap_bat_Wh;          // current usable capacity
+  uint16_t cap_bat_max_Wh;      // usable capacity excl. discharge reserve - 100% usoc
   int16_t pac_total_W;          // inverter ac power -   AC Power greater than ZERO is discharging Inverter AC Power less than ZERO is charging
   int16_t gridFeedIn_W;         // current grid feed in - negative is consumption, positive is feed in
   bool fullChargeRequest;       // e.g. true during battery maintenance

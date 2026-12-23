@@ -679,7 +679,7 @@ void handleStatus()
   json[F("chrg")] = systemState.charge;
   json[F("pac_total_w")] = systemState.pac_total_W * -1; // invert - positive means discharge, we invert for display
   json[F("switch")] = systemState.switchEnabled;
-  json[F("sn_cap_max")] = systemState.cap_bat_max_Wh;
+  json[F("sn_cap_max")] = systemState.cap_bat_full_Wh;
   json[F("sn_cycles")] = systemState.bat_cycles;
   json[F("sn_cap_soh")] = systemState.cap_bat_soh;
   json[F("sn_version")] = systemState.sn_version;
@@ -1286,20 +1286,23 @@ static bool updateSystemData()
     if ((ok &= fetchBatteryApi(SONNEN_API_CONFIGURATIONS, json, SONNEN_FIELDS_CONFIGURATIONS, JSON_FIELD_COUNT(SONNEN_FIELDS_CONFIGURATIONS))))
     {
       systemState.inv_max_w = json[FPSTR(KEY_SN_INVERTER_MAX_POWER_W)].as<int>();
-      systemState.cap_bat_new_Wh = json[FPSTR(KEY_SN_MODULE_CAPACITY)].as<int>() * json[FPSTR(KEY_SN_BATTERY_MODULES)].as<int>() * 90 / 100;
+      systemState.cap_bat_installed_Wh = json[FPSTR(KEY_SN_MODULE_CAPACITY)].as<int>() * json[FPSTR(KEY_SN_BATTERY_MODULES)].as<int>();
       strlcpy(systemState.sn_version, json[FPSTR(KEY_SN_SOFTWARE_VERSION)] | "", sizeof(systemState.sn_version));
-      DEBUGF("IC_InverterMaxPower_w %d, max battery capacity %d\n", systemState.inv_max_w, systemState.cap_bat_new_Wh);
+      DEBUGF("IC_InverterMaxPower_w %d, installed battery capacity %d\n", systemState.inv_max_w, systemState.cap_bat_installed_Wh);
     }
   }
   if (systemState.cap_bat_max_Wh == 0 || isUpdateSystemData())
   {
     if (ok && (ok &= fetchBatteryApi(SONNEN_API_BATTERY, json, SONNEN_FIELDS_BATTERY, JSON_FIELD_COUNT(SONNEN_FIELDS_BATTERY))))
     {
-      systemState.cap_bat_max_Wh = json[FPSTR(KEY_SN_FULL_CHARGE_CAPACITY_WH)].as<uint16_t>();
+      systemState.cap_bat_full_Wh = json[FPSTR(KEY_SN_FULL_CHARGE_CAPACITY_WH)].as<uint16_t>();
       systemState.bat_cycles = json[FPSTR(KEY_SN_CYCLE_COUNT)].as<uint16_t>();
       systemState.bat_reserve_pct = batteryReservePercent(json);
-      systemState.cap_bat_soh = systemState.cap_bat_new_Wh == 0 ? 0 : systemState.cap_bat_max_Wh * 100 / systemState.cap_bat_new_Wh;
-      DEBUGF("FullChargeCapacity %d, cycles: %d, capacity: %2d%%\n", systemState.cap_bat_max_Wh, systemState.bat_cycles, systemState.cap_bat_soh);
+      // usoc refers to the usable part only, so the reserve is not part of the capacity the logic works with
+      systemState.cap_bat_max_Wh = (uint32_t)systemState.cap_bat_full_Wh * (100 - systemState.bat_reserve_pct) / 100;
+      // both values incl. reserve - the marketing capacity is the gross module capacity
+      systemState.cap_bat_soh = systemState.cap_bat_installed_Wh == 0 ? 0 : (uint32_t)systemState.cap_bat_full_Wh * 100 / systemState.cap_bat_installed_Wh;
+      DEBUGF("FullChargeCapacity %d, usable %d, cycles: %d, SoH: %2d%%\n", systemState.cap_bat_full_Wh, systemState.cap_bat_max_Wh, systemState.bat_cycles, systemState.cap_bat_soh);
     }
   }
   JsonDocument filter;
