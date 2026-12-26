@@ -1286,9 +1286,9 @@ static bool updateSystemData()
     if ((ok &= fetchBatteryApi(SONNEN_API_CONFIGURATIONS, json, SONNEN_FIELDS_CONFIGURATIONS, JSON_FIELD_COUNT(SONNEN_FIELDS_CONFIGURATIONS))))
     {
       systemState.inv_max_w = json[FPSTR(KEY_SN_INVERTER_MAX_POWER_W)].as<int>();
-      systemState.cap_bat_installed_Wh = json[FPSTR(KEY_SN_MODULE_CAPACITY)].as<int>() * json[FPSTR(KEY_SN_BATTERY_MODULES)].as<int>();
+      systemState.cap_bat_rated_Wh = json[FPSTR(KEY_SN_MODULE_CAPACITY)].as<int>() * json[FPSTR(KEY_SN_BATTERY_MODULES)].as<int>();
       strlcpy(systemState.sn_version, json[FPSTR(KEY_SN_SOFTWARE_VERSION)] | "", sizeof(systemState.sn_version));
-      DEBUGF("IC_InverterMaxPower_w %d, installed battery capacity %d\n", systemState.inv_max_w, systemState.cap_bat_installed_Wh);
+      DEBUGF("IC_InverterMaxPower_w %d, rated battery capacity %d\n", systemState.inv_max_w, systemState.cap_bat_rated_Wh);
     }
   }
   if (systemState.cap_bat_max_Wh == 0 || isUpdateSystemData())
@@ -1300,8 +1300,8 @@ static bool updateSystemData()
       systemState.bat_reserve_pct = batteryReservePercent(json);
       // usoc refers to the usable part only, so the reserve is not part of the capacity the logic works with
       systemState.cap_bat_max_Wh = (uint32_t)systemState.cap_bat_full_Wh * (100 - systemState.bat_reserve_pct) / 100;
-      // both values incl. reserve - the marketing capacity is the gross module capacity
-      systemState.cap_bat_soh = systemState.cap_bat_installed_Wh == 0 ? 0 : (uint32_t)systemState.cap_bat_full_Wh * 100 / systemState.cap_bat_installed_Wh;
+      // both incl. discharge reserve - nominal capacity per datasheet
+      systemState.cap_bat_soh = systemState.cap_bat_rated_Wh == 0 ? 0 : (uint8_t)lroundf(systemState.cap_bat_full_Wh * 100.0f / systemState.cap_bat_rated_Wh);
       DEBUGF("FullChargeCapacity %d, usable %d, cycles: %d, SoH: %2d%%\n", systemState.cap_bat_full_Wh, systemState.cap_bat_max_Wh, systemState.bat_cycles, systemState.cap_bat_soh);
     }
   }
