@@ -188,8 +188,8 @@ textarea {
 }
 
 .battery {
-  width: 94px;
-  height: 170px;
+  width: 100px;
+  height: 180px;
   border: 4px solid #333;
   border-radius: 8px;
   position: relative;

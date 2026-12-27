@@ -6,19 +6,20 @@
 
 #define ERROR_SIZE 128
 
-static const char STATUS_RESPONSE[] = R"({
-  "USOC": 99, "GridFeedIn_W": -335, "Production_W": 109, "Consumption_W": 436,
-  "Pac_total_W": -3, "BatteryCharging": false, "BatteryDischarging": false,
-  "Timestamp": "2026-01-12 10:00:28"
-})";
-
-static const char STATUS_RESPONSE_WITHOUT_USOC[] = R"({
-  "GridFeedIn_W": -335, "Production_W": 109, "Consumption_W": 436,
-  "Pac_total_W": -3, "BatteryCharging": false, "BatteryDischarging": false,
-  "Timestamp": "2026-01-12 10:00:28"
-})";
-
 static const char LATEST_DATA_RESPONSE[] = R"({
+  "USOC": 74, "RSOC": 76, "GridFeedIn_W": -4842, "Production_W": 0, "Consumption_W": 375,
+  "Pac_total_W": -4467, "Timestamp": "2026-12-27 17:12:01",
+  "UTC_Offset": 1,
+  "ic_status": {
+    "Setpoint Priority": { "Full Charge Request": true },
+    "nextfullchargestarttime": 2795534,
+    "secondssincefullcharge": 2830037
+  }
+})";
+
+static const char LATEST_DATA_RESPONSE_WITHOUT_USOC[] = R"({
+  "RSOC": 76, "GridFeedIn_W": -4842, "Production_W": 0, "Consumption_W": 375,
+  "Pac_total_W": -4467, "Timestamp": "2026-12-27 17:12:01",
   "UTC_Offset": 1,
   "ic_status": {
     "Setpoint Priority": { "Full Charge Request": true },
@@ -28,6 +29,8 @@ static const char LATEST_DATA_RESPONSE[] = R"({
 })";
 
 static const char LATEST_DATA_RESPONSE_WITHOUT_PRIORITY[] = R"({
+  "USOC": 74, "RSOC": 76, "GridFeedIn_W": -4842, "Production_W": 0, "Consumption_W": 375,
+  "Pac_total_W": -4467, "Timestamp": "2026-12-27 17:12:01",
   "UTC_Offset": 1,
   "ic_status": {
     "nextfullchargestarttime": 2795534,
@@ -53,11 +56,6 @@ static bool validate(const char *response, const JsonField *fields, uint8_t coun
   return validateJsonFields(doc.as<JsonVariantConst>(), fields, count, error, sizeof(error));
 }
 
-static void test_validateCompleteStatusResponse(void)
-{
-  TEST_ASSERT_TRUE(validate(STATUS_RESPONSE, SONNEN_FIELDS_STATUS, JSON_FIELD_COUNT(SONNEN_FIELDS_STATUS)));
-}
-
 static void test_validateCompleteLatestDataResponse(void)
 {
   TEST_ASSERT_TRUE(validate(LATEST_DATA_RESPONSE, SONNEN_FIELDS_LATEST_DATA, JSON_FIELD_COUNT(SONNEN_FIELDS_LATEST_DATA)));
@@ -65,12 +63,12 @@ static void test_validateCompleteLatestDataResponse(void)
 
 static void test_validateWithoutExpectedFields(void)
 {
-  TEST_ASSERT_TRUE(validate(STATUS_RESPONSE, NULL, 0));
+  TEST_ASSERT_TRUE(validate(LATEST_DATA_RESPONSE, NULL, 0));
 }
 
 static void test_validateDetectsMissingField(void)
 {
-  TEST_ASSERT_FALSE(validate(STATUS_RESPONSE_WITHOUT_USOC, SONNEN_FIELDS_STATUS, JSON_FIELD_COUNT(SONNEN_FIELDS_STATUS)));
+  TEST_ASSERT_FALSE(validate(LATEST_DATA_RESPONSE_WITHOUT_USOC, SONNEN_FIELDS_LATEST_DATA, JSON_FIELD_COUNT(SONNEN_FIELDS_LATEST_DATA)));
 }
 
 static void test_validateDetectsMissingNestedField(void)
@@ -88,7 +86,6 @@ int main(int argc, char **argv)
 {
   UNITY_BEGIN();
 
-  RUN_TEST(test_validateCompleteStatusResponse);
   RUN_TEST(test_validateCompleteLatestDataResponse);
   RUN_TEST(test_validateWithoutExpectedFields);
   RUN_TEST(test_validateDetectsMissingField);

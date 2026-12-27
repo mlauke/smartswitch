@@ -45,16 +45,12 @@ static const char KEY_SN_SETPOINT_PRIORITY[] PROGMEM = "Setpoint Priority";
 static const char KEY_SN_FULL_CHARGE_REQUEST[] PROGMEM = "Full Charge Request";
 static const char KEY_SN_NEXT_FULL_CHARGE_START[] PROGMEM = "nextfullchargestarttime";
 static const char KEY_SN_SECONDS_SINCE_FULL_CHARGE[] PROGMEM = "secondssincefullcharge";
-
-// api/v2/status
 static const char KEY_SN_USOC[] PROGMEM = "USOC";
 static const char KEY_SN_RSOC[] PROGMEM = "RSOC"; // optional, technical state of charge incl. reserve
 static const char KEY_SN_GRID_FEED_IN_W[] PROGMEM = "GridFeedIn_W";
 static const char KEY_SN_PRODUCTION_W[] PROGMEM = "Production_W";
 static const char KEY_SN_CONSUMPTION_W[] PROGMEM = "Consumption_W";
-static const char KEY_SN_PAC_TOTAL_W[] PROGMEM = "Pac_total_W";
-static const char KEY_SN_BATTERY_CHARGING[] PROGMEM = "BatteryCharging";
-static const char KEY_SN_BATTERY_DISCHARGING[] PROGMEM = "BatteryDischarging";
+static const char KEY_SN_PAC_TOTAL_W[] PROGMEM = "Pac_total_W"; // > 0 discharging, < 0 charging
 static const char KEY_SN_TIMESTAMP[] PROGMEM = "Timestamp";
 
 // fields required by the firmware - a response missing one of them is treated as error
@@ -75,15 +71,10 @@ static const JsonField SONNEN_FIELDS_LATEST_DATA[] PROGMEM = {
     {{KEY_SN_IC_STATUS, KEY_SN_SETPOINT_PRIORITY, KEY_SN_FULL_CHARGE_REQUEST}},
     {{KEY_SN_IC_STATUS, KEY_SN_NEXT_FULL_CHARGE_START}},
     {{KEY_SN_IC_STATUS, KEY_SN_SECONDS_SINCE_FULL_CHARGE}},
-};
-
-static const JsonField SONNEN_FIELDS_STATUS[] PROGMEM = {
     {{KEY_SN_USOC}},
     {{KEY_SN_GRID_FEED_IN_W}},
     {{KEY_SN_PRODUCTION_W}},
     {{KEY_SN_CONSUMPTION_W}},
     {{KEY_SN_PAC_TOTAL_W}},
-    {{KEY_SN_BATTERY_CHARGING}},
-    {{KEY_SN_BATTERY_DISCHARGING}},
     {{KEY_SN_TIMESTAMP}},
 };

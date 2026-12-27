@@ -88,7 +88,6 @@
 #define SN_VERSION_SIZE 16                // sonnen software version string incl. terminator
 #define SONNEN_API_LATEST_DATA "latestdata"
 #define SONNEN_API_BATTERY "battery"
-#define SONNEN_API_STATUS "status"
 #define SONNEN_INVERTER_LATENCY_MS 5000 // battery inverter latency until load is compensated - sonnen battery 10 specific
 #define SONNEN_INVERTER_LATENCY_COUNT (1 + (SONNEN_INVERTER_LATENCY_MS + (SYSTEM_UPDATE_INTERVAL_MS >> 1)) / SYSTEM_UPDATE_INTERVAL_MS)
 

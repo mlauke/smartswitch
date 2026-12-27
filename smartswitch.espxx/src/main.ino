@@ -1310,6 +1310,13 @@ static bool updateSystemData()
   filter[FPSTR(KEY_SN_IC_STATUS)][FPSTR(KEY_SN_SETPOINT_PRIORITY)][FPSTR(KEY_SN_FULL_CHARGE_REQUEST)] = true;
   filter[FPSTR(KEY_SN_IC_STATUS)][FPSTR(KEY_SN_NEXT_FULL_CHARGE_START)] = true;
   filter[FPSTR(KEY_SN_IC_STATUS)][FPSTR(KEY_SN_SECONDS_SINCE_FULL_CHARGE)] = true;
+  filter[FPSTR(KEY_SN_USOC)] = true;
+  filter[FPSTR(KEY_SN_RSOC)] = true;
+  filter[FPSTR(KEY_SN_GRID_FEED_IN_W)] = true;
+  filter[FPSTR(KEY_SN_PRODUCTION_W)] = true;
+  filter[FPSTR(KEY_SN_CONSUMPTION_W)] = true;
+  filter[FPSTR(KEY_SN_PAC_TOTAL_W)] = true;
+  filter[FPSTR(KEY_SN_TIMESTAMP)] = true;
   if (ok && (ok &= fetchBatteryApi(SONNEN_API_LATEST_DATA, json, SONNEN_FIELDS_LATEST_DATA, JSON_FIELD_COUNT(SONNEN_FIELDS_LATEST_DATA), &filter)))
   {
     systemState.utc_offset = json[FPSTR(KEY_SN_UTC_OFFSET)].as<int16_t>() * 3600;
@@ -1321,9 +1328,7 @@ static bool updateSystemData()
     systemState.fullChargeRequestIn = MAX(0, fullChargeIn); // 0 once overdue
 
     DEBUGF("UTC offset %d, discharge not allowed: %d %u\n", systemState.utc_offset, systemState.fullChargeRequest, systemState.fullChargeRequestIn);
-  }
-  if (ok && (ok &= fetchBatteryApi(SONNEN_API_STATUS, json, SONNEN_FIELDS_STATUS, JSON_FIELD_COUNT(SONNEN_FIELDS_STATUS))))
-  {
+
     systemState.usoc = json[FPSTR(KEY_SN_USOC)].as<uint8_t>();
     systemState.rsoc = json[FPSTR(KEY_SN_RSOC)] | systemState.usoc;
     systemState.cap_bat_Wh = systemState.cap_bat_max_Wh * systemState.usoc / 100;
@@ -1331,7 +1336,7 @@ static bool updateSystemData()
     systemState.prod_W = json[FPSTR(KEY_SN_PRODUCTION_W)].as<uint16_t>();
     systemState.cons_W = json[FPSTR(KEY_SN_CONSUMPTION_W)].as<uint16_t>();
     systemState.pac_total_W = json[FPSTR(KEY_SN_PAC_TOTAL_W)].as<int16_t>();
-    systemState.charge = json[FPSTR(KEY_SN_BATTERY_CHARGING)].as<short>() - json[FPSTR(KEY_SN_BATTERY_DISCHARGING)].as<short>();
+    systemState.charge = systemState.pac_total_W < 0 ? 1 : (systemState.pac_total_W > 0 ? -1 : 0);
 
     struct tm time;
     strptime(json[FPSTR(KEY_SN_TIMESTAMP)].as<const char *>(), "%Y-%m-%d %H:%M:%S", &time);
